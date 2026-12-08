@@ -1,6 +1,6 @@
 // Вид «Calendar» — задачи по сроку; перетаскивание меняет срок
 import { h, icon } from '../dom.js';
-import { monthGrid, MONTHS, WEEKDAYS, formatDate } from '../../functional/dates.js';
+import { monthGrid, MONTHS, WEEKDAYS, formatDate, dueLabel } from '../../functional/dates.js';
 import { groupBy } from '../../functional/grouping.js';
 import { isOverdue } from '../../functional/filters.js';
 
@@ -50,5 +50,16 @@ export function calendarView(tasks, ctx) {
     h('div', { class: 'cal-grid' },
       WEEKDAYS.map(d => h('div', { class: 'cal-weekday' }, d)),
       monthGrid(cursor.year, cursor.month).map(cell)),
+    agenda(byDay, monthKey, ctx),
     h('p', { class: 'hint' }, 'Trage o sarcină pe altă zi pentru a-i schimba termenul.'));
+}
+
+// Список задач месяца по дням — удобно на телефоне, где клетки маленькие
+function agenda(byDay, monthKey, ctx) {
+  const days = Object.keys(byDay).filter(d => d.startsWith(monthKey)).sort();
+  return h('div', { class: 'cal-agenda' },
+    days.length ? days.map(day => h('div', { class: `agenda-day${day === ctx.today() ? ' today' : ''}` },
+      h('div', { class: 'agenda-date' }, formatDate(day).slice(0, 5), h('span', { class: 'muted' }, dueLabel(day, ctx.today()))),
+      byDay[day].map(task => h('button', { class: `agenda-item t-${task.type}${task.status === 'done' ? ' is-done' : ''}`, onclick: () => ctx.openEdit(task) }, task.title))))
+    : h('p', { class: 'muted' }, 'Nicio sarcină cu termen în această lună.'));
 }

@@ -81,6 +81,8 @@ function toast(text, action) {
   const el = h('div', { class: 'toast' }, h('span', {}, text),
     action && h('button', { onclick: () => { action.run(); el.remove(); } }, action.label));
   $('toasts').append(el);
+  // одновременно показываем не больше двух уведомлений
+  [...$('toasts').children].slice(0, -2).forEach(old => old.remove());
   setTimeout(() => el.classList.add('out'), 4600);
   setTimeout(() => el.remove(), 5000);
 }
@@ -155,6 +157,9 @@ function render() {
   $('undo').disabled = !canUndo(history);
   $('redo').disabled = !canRedo(history);
   $('clear-filters').disabled = !isFiltered();
+  const active = Object.keys(EMPTY_FILTERS).filter(k => k !== 'text' && filters[k] !== EMPTY_FILTERS[k]).length;
+  $('flt-toggle').textContent = active ? `Filtre · ${active}` : 'Filtre';
+  $('flt-toggle').classList.toggle('on', active > 0);
 }
 
 // ---------- фильтры ----------
@@ -174,6 +179,11 @@ function setupFilters() {
   $('flt-assignee').addEventListener('change', e => setFilters({ assignee: e.target.value }));
   $('sort').addEventListener('change', e => { sortKey = e.target.value; storage.setPref('sort', sortKey); render(); });
   $('clear-filters').addEventListener('click', () => setFilters(EMPTY_FILTERS));
+  // На телефоне фильтры свёрнуты под кнопкой «Filtre»
+  $('flt-toggle').addEventListener('click', () => {
+    const open = document.querySelector('.filter-panel').classList.toggle('open');
+    $('flt-toggle').setAttribute('aria-expanded', String(open));
+  });
 }
 
 // ---------- добавление ----------

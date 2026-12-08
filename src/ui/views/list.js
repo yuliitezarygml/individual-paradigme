@@ -17,7 +17,7 @@ export function listView(tasks, ctx) {
         STATUSES.map(st => h('option', { value: st, selected: st === task.status }, STATUS_LABELS[st])))),
     h('td', {}, h('span', { class: `prio-text p-${task.priority}` }, PRIORITY_LABELS[task.priority])),
     h('td', {}, ctx.userById(task.assigneeId)
-      ? h('span', { class: 'who' }, avatar(ctx.userById(task.assigneeId), 'sm'), ctx.userById(task.assigneeId).name)
+      ? h('span', { class: 'who' }, avatar(ctx.userById(task.assigneeId), 'sm'), h('span', { class: 'who-name' }, ctx.userById(task.assigneeId).name))
       : h('span', { class: 'muted' }, '—')),
     h('td', {}, dueChip(task, ctx.today()) ?? h('span', { class: 'muted' }, '—')),
     h('td', {}, progressChip(task) ?? h('span', { class: 'muted' }, '—')));

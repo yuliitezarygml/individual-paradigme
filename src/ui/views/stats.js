@@ -23,13 +23,17 @@ const panel = (title, subtitle, ...body) =>
 
 // Столбцы: завершено по дням (одна серия — без легенды, заголовок её называет)
 function perDayChart(data) {
-  const W = 640, H = 220, pad = { l: 28, r: 8, t: 16, b: 26 };
+  // На телефоне рисуем в более узкой системе координат, чтобы текст не становился крошечным
+  const narrow = matchMedia('(max-width: 820px)').matches;
+  const W = narrow ? 360 : 640, H = narrow ? 200 : 220, pad = { l: 24, r: 6, t: 16, b: 26 };
+  const every = narrow ? 3 : 2;
   const max = Math.max(2, ...data.map(d => d[1]));
   const step = (W - pad.l - pad.r) / data.length;
   const bw = Math.min(24, step * 0.62);
   const y = v => pad.t + (H - pad.t - pad.b) * (1 - v / max);
   const ticks = [0, Math.ceil(max / 2), max];
   const peak = data.reduce((best, d) => (d[1] > best[1] ? d : best), data[0]);
+  const none = data.every(d => d[1] === 0);
   return s('svg', { viewBox: `0 0 ${W} ${H}`, class: 'chart', role: 'img', 'aria-label': 'Sarcini finalizate pe zi' },
     ticks.map(t => [
       s('line', { x1: pad.l, x2: W - pad.r, y1: y(t), y2: y(t), class: t === 0 ? 'axis' : 'grid' }),
@@ -40,11 +44,13 @@ function perDayChart(data) {
       return s('g', { class: 'hit', 'data-tip': `${formatDate(day)}: ${v} finalizate` },
         s('rect', { x: pad.l + i * step, y: pad.t, width: step, height: H - pad.t - pad.b, class: 'hit-area' }),
         v ? s('path', { d: colPath(x, y(v), bw, y(0) - y(v)), class: 'bar s-done' }) : null,
-        i % 2 === data.length % 2 || i === data.length - 1
+        (data.length - 1 - i) % every === 0
           ? s('text', { x: x + bw / 2, y: H - 8, class: 'tick', 'text-anchor': 'middle' }, i === data.length - 1 ? 'azi' : day.slice(8) + '.' + day.slice(5, 7))
           : null,
         day === peak[0] && v ? s('text', { x: x + bw / 2, y: y(v) - 6, class: 'val', 'text-anchor': 'middle' }, String(v)) : null);
-    }));
+    }),
+    none ? s('text', { x: (W + pad.l) / 2, y: H / 2 - 4, class: 'chart-empty', 'text-anchor': 'middle' },
+      narrow ? 'Încă nicio sarcină finalizată' : 'Încă nicio sarcină finalizată — mut-o în „Gata” și apare aici') : null);
 }
 
 // Полоса 100%: доли статусов (легенда + подписи прямо на графике)
