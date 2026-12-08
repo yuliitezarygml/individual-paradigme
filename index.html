@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Taskboard — POO + Funcțional</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect width='24' height='24' rx='6' fill='%234f46e5'/%3E%3Crect x='5' y='6' width='4' height='12' rx='1.5' fill='white'/%3E%3Crect x='10.5' y='6' width='4' height='8' rx='1.5' fill='white'/%3E%3Crect x='16' y='6' width='3' height='5' rx='1.5' fill='white'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Тема ставится до отрисовки, чтобы не мигало
+    try {
+      const t = localStorage.getItem('taskboard-theme');
+      document.documentElement.dataset.theme = t ?? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+    } catch {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div>
+        <h1>Task<span class="accent">board</span></h1>
+        <p class="tagline"><span class="tag-pill oop">POO</span> modelează datele · <span class="tag-pill fn">funcțional</span> le prelucrează</p>
+      </div>
+    </div>
+
+    <nav class="views" aria-label="Vizualizare">
+      <button data-view="board" data-icon="board">Tablă</button>
+      <button data-view="list" data-icon="list">Listă</button>
+      <button data-view="calendar" data-icon="calendar">Calendar</button>
+      <button data-view="stats" data-icon="chart">Statistică</button>
+    </nav>
+
+    <div class="tools">
+      <button id="undo" class="icon" data-icon="undo" title="Anulează (Ctrl+Z)"></button>
+      <button id="redo" class="icon" data-icon="redo" title="Refă (Ctrl+Shift+Z)"></button>
+      <span class="sep"></span>
+      <button id="export-xlsx" class="excel" data-icon="excel" title="Descarcă raport Excel cu grafice (E)">Excel</button>
+      <button id="export" class="icon" data-icon="download" title="Salvează copie JSON (backup)"></button>
+      <button id="import" class="icon" data-icon="upload" title="Încarcă copie JSON"></button>
+      <input id="import-file" type="file" accept="application/json,.json" hidden>
+      <span class="sep"></span>
+      <button id="team" class="icon" data-icon="team" title="Echipa"></button>
+      <button id="help" class="icon" data-icon="keyboard" title="Scurtături de tastatură (?)"></button>
+      <button id="theme" class="icon" title="Temă luminoasă / întunecată (T)"></button>
+    </div>
+  </header>
+
+  <form id="add-form" class="panel add-panel" autocomplete="off">
+    <div class="quick">
+      <input id="f-title" class="quick-input" placeholder="Sarcină nouă…  ex: Repară login #ui @maria !1 ^mâine" required>
+      <button type="button" id="f-more" class="ghost" aria-expanded="false">Opțiuni</button>
+      <button type="submit" class="primary" data-icon="plus">Adaugă</button>
+    </div>
+    <div id="f-preview" class="preview"></div>
+    <div id="f-options" class="row options" hidden>
+      <label class="field">Tip
+        <select id="f-type"><option value="task">Task</option><option value="bug">Bug</option><option value="feature">Feature</option></select>
+      </label>
+      <label class="field" id="f-extra-wrap" hidden><span id="f-extra-label">Detalii</span><span id="f-extra"></span></label>
+      <label class="field">Prioritate
+        <select id="f-prio"><option value="1">Înaltă</option><option value="2" selected>Medie</option><option value="3">Joasă</option></select>
+      </label>
+      <label class="field">Responsabil<select id="assignee-select"></select></label>
+      <label class="field">Termen<input id="f-due" type="date"></label>
+      <label class="field grow">Etichete<input id="f-tags" placeholder="frontend, urgent"></label>
+    </div>
+    <p class="syntax-hint">Scrie direct în titlu: <code>#etichetă</code> <code>@persoană</code> <code>!1</code>/<code>!2</code>/<code>!3</code> <code>^azi</code> <code>^mâine</code> <code>^vineri</code> <code>^+3</code> <code>bug:</code> <code>feature:</code></p>
+  </form>
+
+  <section class="panel filter-panel" aria-label="Filtre">
+    <div class="row">
+      <label class="field grow search-field">
+        <span class="sr-only">Căutare</span>
+        <input id="flt-text" type="search" placeholder="Caută în titlu, descriere, etichete…  ( / )">
+      </label>
+      <select id="flt-type" aria-label="Tip"><option value="">Toate tipurile</option><option value="task">Task</option><option value="bug">Bug</option><option value="feature">Feature</option></select>
+      <select id="flt-assignee" aria-label="Responsabil"></select>
+      <label class="inline-label">Sortare <select id="sort"></select></label>
+      <button id="clear-filters" type="button" class="ghost" disabled>Curăță filtrele</button>
+    </div>
+    <div class="chips-row">
+      <div id="due-chips" class="segmented" role="group" aria-label="Termen"></div>
+      <div id="tag-chips" class="tag-chips"></div>
+    </div>
+  </section>
+
+  <div id="summary" class="summary"></div>
+  <main id="view"></main>
+
+  <dialog id="edit-dialog" class="edit-dialog">
+    <form id="edit-form" method="dialog">
+      <div class="dialog-head">
+        <span id="e-type"></span>
+        <span id="e-created" class="muted small"></span>
+        <button type="button" class="icon close" data-close data-icon="x" title="Închide (Esc)"></button>
+      </div>
+      <input id="e-title" class="title-input" required aria-label="Titlu">
+      <div class="edit-grid">
+        <div class="edit-main">
+          <label class="field">Descriere<textarea id="e-desc" rows="4" placeholder="Detalii, pași, linkuri…"></textarea></label>
+          <div class="field">
+            <span class="label-row">Checklist <span id="e-progress" class="muted"></span></span>
+            <div class="bar-track"><span id="e-progress-bar"></span></div>
+            <ul id="e-checklist" class="checklist"></ul>
+            <input id="e-check-new" placeholder="Adaugă un pas și apasă Enter">
+          </div>
+        </div>
+        <div class="edit-side">
+          <label class="field">Status<select id="e-status"></select></label>
+          <label class="field">Prioritate
+            <select id="e-prio"><option value="1">Înaltă</option><option value="2">Medie</option><option value="3">Joasă</option></select>
+          </label>
+          <label class="field">Responsabil<select id="e-assignee"></select></label>
+          <label class="field">Termen<input id="e-due" type="date"></label>
+          <label class="field" id="e-extra-wrap" hidden><span id="e-extra-label"></span><span id="e-extra"></span></label>
+          <label class="field">Etichete<input id="e-tags" placeholder="frontend, urgent"></label>
+        </div>
+      </div>
+      <div class="dialog-actions">
+        <button type="button" id="e-duplicate" class="ghost" data-icon="copy">Duplică</button>
+        <button type="button" id="e-delete" class="ghost danger" data-icon="trash">Șterge</button>
+        <span class="spacer"></span>
+        <button type="button" class="ghost" data-close>Anulează</button>
+        <button type="submit" class="primary">Salvează</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="team-dialog">
+    <div class="dialog-head"><h3>Echipa</h3><button type="button" class="icon close" data-close data-icon="x" title="Închide"></button></div>
+    <ul id="team-list" class="team-list"></ul>
+    <form id="team-form" class="row">
+      <label class="field grow">Nume nou<input id="t-name" placeholder="Prenume Nume" required></label>
+      <label class="field color-field">Culoare<input id="t-color" type="color" value="#4f46e5"></label>
+      <button type="submit" class="primary">Adaugă</button>
+    </form>
+    <div class="dialog-actions">
+      <button type="button" id="reset-data" class="ghost danger">Restabilește datele demo</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" data-close>Gata</button>
+    </div>
+  </dialog>
+
+  <dialog id="help-dialog">
+    <div class="dialog-head"><h3>Scurtături de tastatură</h3><button type="button" class="icon close" data-close data-icon="x" title="Închide"></button></div>
+    <dl class="shortcuts">
+      <dt><kbd>N</kbd></dt><dd>Sarcină nouă</dd>
+      <dt><kbd>/</kbd></dt><dd>Căutare</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Golește căutarea / închide fereastra</dd>
+      <dt><kbd>1</kbd> – <kbd>4</kbd></dt><dd>Tablă, Listă, Calendar, Statistică</dd>
+      <dt><kbd>Ctrl</kbd> <kbd>Z</kbd></dt><dd>Anulează</dd>
+      <dt><kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>Z</kbd></dt><dd>Refă</dd>
+      <dt><kbd>E</kbd></dt><dd>Descarcă raport Excel</dd>
+      <dt><kbd>T</kbd></dt><dd>Schimbă tema</dd>
+      <dt><kbd>?</kbd></dt><dd>Această listă</dd>
+    </dl>
+    <h4>Scriere rapidă în titlu</h4>
+    <dl class="shortcuts">
+      <dt><code>#design</code></dt><dd>etichetă</dd>
+      <dt><code>@maria</code></dt><dd>responsabil (după prenume)</dd>
+      <dt><code>!1</code> <code>!2</code> <code>!3</code></dt><dd>prioritate înaltă / medie / joasă</dd>
+      <dt><code>^azi</code> <code>^mâine</code> <code>^vineri</code> <code>^+3</code></dt><dd>termen</dd>
+      <dt><code>bug:</code> <code>feature:</code></dt><dd>tipul sarcinii</dd>
+    </dl>
+  </dialog>
+
+  <div id="toasts" class="toasts" aria-live="polite"></div>
+
+  <script type="module" src="src/ui/app.js"></script>
+</body>
+</html>
