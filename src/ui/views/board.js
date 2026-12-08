@@ -64,6 +64,6 @@ export function boardView(tasks, ctx) {
       board.isOverLimit(status) ? h('div', { class: 'limit-warn' }, 'Limita WIP depășită — termină ceva înainte să începi altceva') : null,
       h('div', { class: 'cards' },
         items.length ? items.map(t => card(t, ctx))
-          : h('div', { class: 'column-empty' }, ctx.isFiltered() ? 'Nimic după filtre' : 'Trage o sarcină aici')));
+          : h('div', { class: 'column-empty' }, ctx.isFiltered() ? 'Nimic după filtre' : board.tasks.length ? 'Trage o sarcină aici' : status === 'todo' ? 'Scrie prima sarcină în câmpul de sus' : '—')));
   }));
 }

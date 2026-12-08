@@ -2,6 +2,7 @@
 import { Task, BugTask, FeatureTask, STATUSES, STATUS_LABELS } from '../oop/Task.js';
 import { User } from '../oop/User.js';
 import { Storage } from '../oop/Storage.js';
+import { Board } from '../oop/Board.js';
 import { ExcelExporter } from '../oop/ExcelExporter.js';
 import { pipe } from '../functional/core.js';
 import { applyFilter, DUE_LABELS, byDue } from '../functional/filters.js';
@@ -22,7 +23,8 @@ import { statsView } from './views/stats.js';
 
 // ---------- состояние ----------
 const storage = new Storage();
-const initial = storage.load() ?? seed();
+// Первый запуск — пустая доска и пустая команда (демо можно загрузить в окне «Echipa»)
+const initial = storage.load() ?? { board: new Board(), users: [] };
 let users = initial.users;
 let history = createHistory(initial.board); // history.present — текущая доска
 const EMPTY_FILTERS = Object.freeze({ text: '', type: '', assignee: '', tag: '', due: '' });
@@ -367,11 +369,19 @@ function setupTeam() {
     $('t-name').value = '';
     afterUsersChanged();
   });
+  $('clear-data').addEventListener('click', () => {
+    if (!confirm('Ștergi toate sarcinile și echipa?')) return;
+    users = [];
+    filters = EMPTY_FILTERS;
+    commit(new Board(), 'Toate datele au fost șterse');
+    afterUsersChanged();
+    $('team-dialog').close();
+  });
   $('reset-data').addEventListener('click', () => {
     if (!confirm('Înlocuiești toate datele cu exemplul demo?')) return;
     const demo = seed();
     users = demo.users;
-    commit(demo.board, 'Date demo restabilite');
+    commit(demo.board, 'Exemplu demo încărcat');
     afterUsersChanged();
     $('team-dialog').close();
   });
